@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#050506">
+    <title>Tesla Interior Experience</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main id="viewer">
+        <canvas id="scene" aria-label="Interaktive Cockpitansicht"></canvas>
+        <video id="door-video" class="door-video" src="assets/door-reference-final.mp4" muted playsinline preload="metadata" aria-label="Türanimation" hidden></video>
+        <div class="cinematic-shade" aria-hidden="true"></div>
+
+        <header class="topbar">
+            <a class="brand" href="#" aria-label="Ansicht zurücksetzen">TESLA</a>
+            <span class="subtitle">INTERIOR EXPERIENCE</span>
+        </header>
+
+        <section class="drive-panel" aria-label="Fahrinformationen">
+            <div class="drive-row">
+                <span class="gear" id="gear">P</span>
+                <span class="simulation">SIMULATION</span>
+            </div>
+            <div class="speed">
+                <strong id="speed">0</strong>
+                <span>km/h</span>
+            </div>
+            <div class="drive-input">
+                <span id="drive-status">Bereit zum Fahren</span>
+                <div class="power-track"><i id="power-bar"></i></div>
+            </div>
+            <button id="camera-view" class="camera-view" type="button" aria-label="Kameraperspektive wechseln">
+                <span id="camera-label">Cockpit</span>
+                <kbd>C</kbd>
+            </button>
+        </section>
+
+        <button id="screen-hotspot" class="screen-hotspot" type="button" aria-label="Tesla-Bildschirm öffnen">
+            <span>Bildschirm öffnen</span>
+        </button>
+
+        <section id="tesla-screen" class="tesla-screen" aria-label="Tesla-Infotainment" role="dialog" aria-modal="true" hidden>
+            <div class="arcade-shell">
+                <header class="arcade-header">
+                    <div class="arcade-brand"><span>TESLA</span><small>ARCADE</small></div>
+                    <div class="arcade-header-actions">
+                        <span class="arcade-status"><i></i> BEREIT</span>
+                        <button id="close-screen" type="button" aria-label="Tesla-Bildschirm schließen">×</button>
+                    </div>
+                </header>
+
+                <main class="arcade-main">
+                    <div id="arcade-title" class="arcade-title-row">
+                        <div>
+                            <span class="arcade-eyebrow">PAUSE VOM ALLTAG</span>
+                            <h1>Mini-Spiele</h1>
+                            <p>Such dir ein Spiel aus und leg direkt los.</p>
+                        </div>
+                        <span class="arcade-free-tag">7 SPIELE</span>
+                    </div>
+
+                    <div id="game-picker" class="game-grid">
+                        <button class="game-card" type="button" data-game="snake">
+                            <span class="game-art snake-art" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">KLASSIKER</span>
+                                <strong>Snake</strong>
+                                <span>Iss die leuchtenden Punkte und pass auf deinen Schwanz auf.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="breakout">
+                            <span class="game-art breakout-art" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">ARCADE-HIT</span>
+                                <strong>Brick Breaker</strong>
+                                <span>Zertrümmere alle Steine, bevor dir die Leben ausgehen.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="drive">
+                            <span class="game-art drive-art" aria-hidden="true"><i></i><i></i><b></b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">FAHRSIMULATOR</span>
+                                <strong>Tesla Drive</strong>
+                                <span>Fahre durch die Nacht, weiche dem Verkehr aus und sammle Strecke.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="video-drive">
+                            <span class="game-art drive-art video-drive-art" aria-hidden="true"><i></i><i></i><b></b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">NACH DEINER AUFNAHME</span>
+                                <strong>Video Drive</strong>
+                                <span>Liefere Geschenke aus, fahre frei oder spiele deine Videoaufnahme ab.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="stars">
+                            <span class="game-art stars-art" aria-hidden="true"><i>✦</i><b>✦</b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">SAMMELSPIEL</span>
+                                <strong>Sternensammler</strong>
+                                <span>Sammle in 45 Sekunden so viele Sterne wie möglich.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="tic-tac-toe">
+                            <span class="game-art tic-tac-toe-art" aria-hidden="true"><i>×</i><b>○</b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">STRATEGIE</span>
+                                <strong>Tic-Tac-Toe</strong>
+                                <span>Setze drei Zeichen in eine Reihe und besiege den Computer.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="hangman">
+                            <span class="game-art hangman-art" aria-hidden="true"><i></i><b>?</b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">WORTRÄTSEL</span>
+                                <strong>Galgenmännchen</strong>
+                                <span>Errate das geheime Wort, bevor die Figur vollständig ist.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                    </div>
+
+                    <section id="game-stage" class="game-stage" aria-label="Spiel" hidden>
+                        <header class="game-toolbar">
+                            <button id="back-games" class="arcade-back" type="button">← <span>Alle Spiele</span></button>
+                            <div class="game-heading">
+                                <h2 id="game-title" tabindex="-1"></h2>
+                                <p id="game-instructions"></p>
+                            </div>
+                            <div class="game-score"><span>PUNKTE</span><strong id="game-score">0</strong></div>
+                            <button id="game-restart" class="arcade-restart" type="button">Neu starten</button>
+                        </header>
+                        <div id="drive-modes" class="drive-modes" role="group" aria-label="Video Drive Modus" hidden>
+                            <button type="button" data-drive-mode="delivery" aria-pressed="true">Geschenke liefern</button>
+                            <button type="button" data-drive-mode="world" aria-pressed="false">Freie Fahrt</button>
+                            <button type="button" data-drive-mode="video" aria-pressed="false">Video</button>
+                        </div>
+                        <div id="delivery-hud" class="delivery-hud" hidden>
+                            <strong id="delivery-objective"></strong>
+                            <span id="delivery-direction"></span>
+                            <span id="delivery-inventory"></span>
+                            <span id="delivery-time"></span>
+                        </div>
+                        <div class="game-board-wrap">
+                            <video id="drive-video" src="assets/video-drive.mp4" playsinline muted loop preload="none" aria-hidden="true" hidden></video>
+                            <canvas id="game-canvas" width="720" height="480" aria-label="Spielfeld"></canvas>
+                            <div id="game-overlay" class="game-overlay">
+                                <div>
+                                    <span class="arcade-eyebrow">TESLA ARCADE</span>
+                                    <h3 id="game-overlay-title">Bereit?</h3>
+                                    <p id="game-overlay-message"></p>
+                                    <button id="game-start" class="arcade-primary" type="button">Spiel starten</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="game-control-row">
+                            <span id="game-controls-hint"></span>
+                            <button id="delivery-action" class="delivery-action" type="button" hidden>Aussteigen (E)</button>
+                            <div class="touch-controls" aria-label="Touch-Steuerung">
+                                <button type="button" data-direction="left" aria-label="Nach links">←</button>
+                                <button type="button" data-direction="up" aria-label="Nach oben">↑</button>
+                                <button type="button" data-direction="down" aria-label="Nach unten">↓</button>
+                                <button type="button" data-direction="right" aria-label="Nach rechts">→</button>
+                            </div>
+                        </div>
+                    </section>
+                </main>
+            </div>
+        </section>
+
+        <div class="reticle" id="reticle" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+        </div>
+
+        <section class="help" id="help">
+            <div><span class="mouse-icon">↔</span><span>Ziehen</span><small>Umschauen</small></div>
+            <div><span class="wheel-icon">◉</span><span>Mausrad</span><small>Zoomen</small></div>
+            <div><kbd>W A S D</kbd><span>Fahren</span><small>Tempo &amp; Lenkung</small></div>
+        </section>
+
+        <div class="controls">
+            <button id="exit-car" type="button" aria-label="Aussteigen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h10v2H6v14h8v2H4V3zm12 4 5 5-5 5-1.4-1.4L17.2 13H9v-2h8.2l-2.6-2.6L16 7z"/></svg>
+                <span>Aussteigen</span>
+            </button>
+            <button id="door" type="button" aria-label="Fahrertür öffnen" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V7l9-4v17H4zm11 0V3h5v17h-5zM6 19h5V5.2L6 7.4V19zm11-14h1v13h-1V5zm-4 7h1v2h-1v-2z"/></svg>
+                <span id="door-label">Tür öffnen</span>
+            </button>
+            <button id="sound" type="button" aria-label="Atmosphäre einschalten" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2-3.74v7.48A4.5 4.5 0 0 0 16.5 12z"/></svg>
+                <span>Sound</span>
+            </button>
+            <button id="reset" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.1 8A8 8 0 1 1 4 12H2a10 10 0 1 0 2.9-7.1V2H3v6h6V6H5.1v2z"/></svg>
+                <span>Zurücksetzen</span>
+            </button>
+            <button id="fullscreen" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg>
+                <span>Vollbild</span>
+            </button>
+        </div>
+        <audio id="ambience-audio" preload="none" loop></audio>
+        <audio id="door-open-audio" src="assets/door-open.mp3" preload="auto"></audio>
+        <audio id="horn-audio" src="assets/horn.mp3" preload="auto"></audio>
+        <audio id="speed-warning-audio" src="assets/speed-warning.mp3" preload="auto" loop></audio>
+
+        <footer class="bottom">
+            <span class="pulse"></span>
+            INTERACTIVE COCKPIT VIEW
+            <span class="key-hint"><kbd>C</kbd> Kamera <kbd>O</kbd> Tür <kbd>E</kbd> Aussteigen <kbd>F</kbd> Vollbild <kbd>R</kbd> Reset <kbd>H</kbd> Hupe</span>
+        </footer>
+
+        <div class="mobile-drive-controls" aria-label="Touch-Fahrsteuerung">
+            <button data-key="ArrowLeft" aria-label="Links lenken">←</button>
+            <div>
+                <button data-key="ArrowUp" aria-label="Beschleunigen">↑</button>
+                <button data-key="ArrowDown" aria-label="Bremsen">↓</button>
+            </div>
+            <button data-key="ArrowRight" aria-label="Rechts lenken">→</button>
+        </div>
+
+        <section id="outside" class="outside" aria-label="Außenansicht" hidden>
+            <img id="outside-image" src="assets/outside-front-closed.jpg" alt="Vorderseite des Tesla">
+            <video id="outside-video" muted playsinline preload="auto" aria-hidden="true" hidden></video>
+            <div id="outside-gifts" class="outside-gifts" aria-hidden="true" hidden>
+                <img src="assets/delivery-gift.png" alt="">
+                <img src="assets/delivery-gift.png" alt="">
+                <img src="assets/delivery-gift.png" alt="">
+                <img src="assets/delivery-gift.png" alt="">
+            </div>
+            <img id="outside-held-gift" class="outside-held-gift" src="assets/delivery-gift.png" alt="Geschenk in der Hand" hidden>
+            <div class="outside-header">
+                <span>TESLA <small>AUSSENANSICHT</small></span>
+                <button id="enter-car" type="button">Einsteigen</button>
+            </div>
+            <button id="outside-hotspot" class="outside-hotspot" type="button" aria-label="Frunk öffnen"></button>
+            <div class="outside-controls">
+                <span id="outside-status" role="status" aria-live="polite">Vorderseite</span>
+                <div class="outside-buttons">
+                    <button id="outside-front" type="button" aria-pressed="true">Vorne</button>
+                    <button id="outside-rear" type="button" aria-pressed="false">Hinten</button>
+                    <button id="outside-action" type="button">Frunk öffnen</button>
+                </div>
+                <div id="outside-delivery" class="outside-delivery" hidden>
+                    <span id="outside-delivery-status"></span>
+                    <div class="outside-buttons">
+                        <button id="outside-pickup" type="button">Geschenk am Depot aufnehmen</button>
+                        <button id="outside-transfer" type="button"></button>
+                        <button id="outside-walk" type="button">Zu Fuß weiter</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="assets/arcade-sound-data.js"></script>
+    <script src="assets/arcade-hover-sound-data.js"></script>
+    <script src="drive-world.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
