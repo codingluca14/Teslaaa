@@ -8,14 +8,35 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <main id="viewer">
+    <section id="vehicle-picker" class="vehicle-picker" role="dialog" aria-modal="true" aria-labelledby="vehicle-picker-title">
+        <div class="vehicle-picker-content">
+            <span class="vehicle-picker-brand">TESLA · INTERIOR EXPERIENCE</span>
+            <h1 id="vehicle-picker-title">Wähle dein Fahrzeug</h1>
+            <p>Welches Auto möchtest du testen?</p>
+            <div class="vehicle-options">
+                <button class="vehicle-option" type="button" data-vehicle="tesla">
+                    <img src="assets/exterior.png" alt="">
+                    <span><strong>Tesla Model 3</strong><small>Cockpit und Außenansicht</small><b>Auswählen →</b></span>
+                </button>
+                <button class="vehicle-option" type="button" data-vehicle="cybertruck">
+                    <img src="assets/cybertruck-exterior.png" alt="">
+                    <span><strong>Cybertruck</strong><small>Cockpit und Außenansicht</small><b>Auswählen →</b></span>
+                </button>
+            </div>
+        </div>
+    </section>
+    <main id="viewer" data-vehicle="tesla" inert>
         <canvas id="scene" aria-label="Interaktive Cockpitansicht"></canvas>
         <video id="door-video" class="door-video" src="assets/door-reference-final.mp4" muted playsinline preload="metadata" aria-label="Türanimation" hidden></video>
+        <video id="cybertruck-door-video" class="door-video" muted playsinline preload="none" aria-label="Cybertruck-Türanimation" hidden></video>
         <div class="cinematic-shade" aria-hidden="true"></div>
 
         <header class="topbar">
             <a class="brand" href="#" aria-label="Ansicht zurücksetzen">TESLA</a>
             <span class="subtitle">INTERIOR EXPERIENCE</span>
+            <button id="change-vehicle" class="change-vehicle" type="button">Fahrzeug wechseln</button>
+            <button id="passenger-door" class="change-vehicle passenger-door" type="button" aria-pressed="false">Beifahrertür öffnen</button>
+            <button id="rear-seat-toggle" class="change-vehicle rear-seat-toggle" type="button" aria-pressed="false" hidden>Sitzfläche hochklappen</button>
         </header>
 
         <section class="drive-panel" aria-label="Fahrinformationen">
@@ -58,16 +79,61 @@
                             <h1>Mini-Spiele</h1>
                             <p>Such dir ein Spiel aus und leg direkt los.</p>
                         </div>
-                        <span class="arcade-free-tag">7 SPIELE</span>
+                        <span class="arcade-free-tag">12 SPIELE</span>
                     </div>
 
                     <div id="game-picker" class="game-grid">
+                        <button class="game-card" type="button" data-game="race">
+                            <span class="game-art drive-art race-art" aria-hidden="true"><i></i><i></i><b></b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">RENNEN</span>
+                                <strong>Tesla Race</strong>
+                                <span>Fahre drei Runden gegen andere Teslas und sammle Boosts und Panzer.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="car-parking">
+                            <span class="game-art parking-art" aria-hidden="true"><i>P</i><b></b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">FAHRSPIEL</span>
+                                <strong>Car Parking</strong>
+                                <span>Verschiebe Autos und mache in 12 Levels den Weg zur Ausfahrt frei.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
                         <button class="game-card" type="button" data-game="snake">
                             <span class="game-art snake-art" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
                             <span class="game-card-copy">
                                 <span class="arcade-eyebrow">KLASSIKER</span>
                                 <strong>Snake</strong>
                                 <span>Iss die leuchtenden Punkte und pass auf deinen Schwanz auf.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="2048">
+                            <span class="game-art game-2048-art" aria-hidden="true"><i>2</i><b>4</b><em>8</em></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">PUZZLE</span>
+                                <strong>2048</strong>
+                                <span>Verschiebe die Felder, verbinde gleiche Zahlen und erreiche 2048.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="frog-jump">
+                            <span class="game-art frog-art" aria-hidden="true"><i>🐸</i></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">GESCHICKLICHKEIT</span>
+                                <strong>Jumper Frog</strong>
+                                <span>Schaffe 12 Levels, während die Autos immer schneller werden.</span>
+                                <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
+                            </span>
+                        </button>
+                        <button class="game-card" type="button" data-game="fruit-knight">
+                            <span class="game-art fruit-art" aria-hidden="true"><i>🍉</i><b>🍊</b></span>
+                            <span class="game-card-copy">
+                                <span class="arcade-eyebrow">GESCHICKLICHKEIT</span>
+                                <strong>Fruit Knight</strong>
+                                <span>Schneide Früchte und weiche den Bomben aus.</span>
                                 <span class="game-card-cta">JETZT SPIELEN <b>→</b></span>
                             </span>
                         </button>
@@ -151,6 +217,71 @@
                         <div class="game-board-wrap">
                             <video id="drive-video" src="assets/video-drive.mp4" playsinline muted loop preload="none" aria-hidden="true" hidden></video>
                             <canvas id="game-canvas" width="720" height="480" aria-label="Spielfeld"></canvas>
+                            <div id="frog-intro" class="frog-intro" hidden>
+                                <section id="frog-title-screen" class="frog-title-screen" aria-label="Jumper Frog Startbildschirm">
+                                    <h3>JUMPER<br>FROG</h3>
+                                    <button id="frog-play" type="button">PLAY</button>
+                                </section>
+                                <section id="frog-instructions" class="frog-instructions" aria-labelledby="frog-instructions-title" hidden>
+                                    <div class="frog-instructions-panel">
+                                        <h3 id="frog-instructions-title" class="frog-instructions-heading">Spielanleitung</h3>
+                                        <div class="frog-instruction-row">
+                                            <p>Springe mit den Pfeiltasten oder WASD. Bringe in jedem der 12 Levels einen Frosch in jeden der fünf Zielplätze. Jedes neue Level beginnt mit fünf Leben.</p>
+                                            <div class="frog-arrow-keys" aria-hidden="true"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+                                        </div>
+                                        <div class="frog-instruction-row">
+                                            <svg class="frog-instruction-art" viewBox="0 0 100 48" aria-hidden="true">
+                                                <rect x="3" y="3" width="57" height="15" rx="4" fill="#438add" stroke="#101c29" stroke-width="2"/>
+                                                <rect x="15" y="5" width="40" height="11" fill="#bec8c2" stroke="#45585b"/>
+                                                <path d="M22 5v11m6-11v11m6-11v11m6-11v11m6-11v11" stroke="#718485"/>
+                                                <rect x="28" y="29" width="40" height="14" rx="5" fill="#83bd3c" stroke="#21371e" stroke-width="2"/>
+                                                <rect x="42" y="30" width="15" height="12" rx="3" fill="#9cd5d3" stroke="#395155"/>
+                                            </svg>
+                                            <p>Lass dich nicht überfahren. Die Autos werden mit jedem Level schneller.</p>
+                                        </div>
+                                        <div class="frog-instruction-row">
+                                            <p>Nutze treibende Baumstämme oder Schildkröten, um den Fluss zu überqueren.</p>
+                                            <svg class="frog-instruction-art" viewBox="0 0 100 48" aria-hidden="true">
+                                                <rect x="2" y="4" width="43" height="10" rx="3" fill="#bd7939" stroke="#462411" stroke-width="2"/>
+                                                <rect x="53" y="4" width="44" height="10" rx="3" fill="#bd7939" stroke="#462411" stroke-width="2"/>
+                                                <path d="M7 8h30m22 0h29" stroke="#f4c778"/>
+                                                <g fill="#4b8c37" stroke="#254b28" stroke-width="1.5">
+                                                    <ellipse cx="22" cy="33" rx="13" ry="10"/><ellipse cx="51" cy="33" rx="13" ry="10"/><ellipse cx="80" cy="33" rx="13" ry="10"/>
+                                                </g>
+                                                <g fill="#80613d" stroke="#e1bb79">
+                                                    <ellipse cx="22" cy="33" rx="8" ry="7"/><ellipse cx="51" cy="33" rx="8" ry="7"/><ellipse cx="80" cy="33" rx="8" ry="7"/>
+                                                </g>
+                                            </svg>
+                                        </div>
+                                        <div class="frog-instruction-row">
+                                            <svg class="frog-instruction-art frog-fly-art" viewBox="0 0 100 60" aria-hidden="true">
+                                                <g transform="rotate(-25 50 30)" stroke-linecap="round" stroke-linejoin="round">
+                                                    <g fill="#e8f4ec" fill-opacity=".92" stroke="#879b91" stroke-width="1">
+                                                        <path d="M47 25C34 8 15 9 18 19c2 6 14 10 29 10Z"/>
+                                                        <path d="M53 25C66 8 85 9 82 19c-2 6-14 10-29 10Z"/>
+                                                    </g>
+                                                    <g fill="none" stroke="#b4c9bd" stroke-width=".8">
+                                                        <path d="M46 27 23 17m19 9-9-11m21 12 23-10M58 26l9-11"/>
+                                                    </g>
+                                                    <g fill="none" stroke="#302a20" stroke-width="1.5">
+                                                        <path d="m46 30-10 3-4 5m14-4-10 7m10-4-7 9m15-16 10 3 4 5m-14-4 10 7m-10-4 7 9"/>
+                                                        <path d="m47 20-4-5m10 5 4-5"/>
+                                                    </g>
+                                                    <ellipse cx="50" cy="36" rx="6" ry="10" fill="#66563d" stroke="#2f281f" stroke-width="1.5"/>
+                                                    <path d="M45 34h10M45 38h10M46 42h8" stroke="#ac9871" stroke-width="1"/>
+                                                    <ellipse cx="50" cy="27" rx="6" ry="6" fill="#433e30" stroke="#2f281f" stroke-width="1.5"/>
+                                                    <circle cx="47" cy="21" r="3" fill="#b85d40" stroke="#2f281f"/>
+                                                    <circle cx="53" cy="21" r="3" fill="#b85d40" stroke="#2f281f"/>
+                                                    <circle cx="46" cy="20" r=".7" fill="#fff5da"/>
+                                                    <circle cx="52" cy="20" r=".7" fill="#fff5da"/>
+                                                </g>
+                                            </svg>
+                                            <p>Fange eine Fliege für Extrapunkte!</p>
+                                        </div>
+                                        <button id="frog-begin" type="button">LOS GEHT'S</button>
+                                    </div>
+                                </section>
+                            </div>
                             <div id="game-overlay" class="game-overlay">
                                 <div>
                                     <span class="arcade-eyebrow">TESLA ARCADE</span>
@@ -163,6 +294,7 @@
                         <div class="game-control-row">
                             <span id="game-controls-hint"></span>
                             <button id="delivery-action" class="delivery-action" type="button" hidden>Aussteigen (E)</button>
+                            <button id="race-shell-action" class="delivery-action" type="button" disabled hidden>Panzer werfen (Q)</button>
                             <div class="touch-controls" aria-label="Touch-Steuerung">
                                 <button type="button" data-direction="left" aria-label="Nach links">←</button>
                                 <button type="button" data-direction="up" aria-label="Nach oben">↑</button>
@@ -190,6 +322,10 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h10v2H6v14h8v2H4V3zm12 4 5 5-5 5-1.4-1.4L17.2 13H9v-2h8.2l-2.6-2.6L16 7z"/></svg>
                 <span>Aussteigen</span>
             </button>
+            <button id="wiper-toggle" class="wiper-toggle" type="button" aria-label="Scheibenwischer einschalten" aria-pressed="false" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18v2H3v-2zm9-10 1.8 8.2-1.6.4L10.4 5.4 12 5zm7.5 8.8-1.5.8-6-6.8 1.2-1.1 6.3 7.1z"/></svg>
+                <span id="wiper-label">Wischer aus</span>
+            </button>
             <button id="door" type="button" aria-label="Fahrertür öffnen" aria-pressed="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V7l9-4v17H4zm11 0V3h5v17h-5zM6 19h5V5.2L6 7.4V19zm11-14h1v13h-1V5zm-4 7h1v2h-1v-2z"/></svg>
                 <span id="door-label">Tür öffnen</span>
@@ -215,7 +351,7 @@
         <footer class="bottom">
             <span class="pulse"></span>
             INTERACTIVE COCKPIT VIEW
-            <span class="key-hint"><kbd>C</kbd> Kamera <kbd>O</kbd> Tür <kbd>E</kbd> Aussteigen <kbd>F</kbd> Vollbild <kbd>R</kbd> Reset <kbd>H</kbd> Hupe</span>
+            <span class="key-hint"><kbd>C</kbd> Kamera <span class="door-key-hint"><kbd>O</kbd> Tür</span> <span class="wiper-key-hint"><kbd>X</kbd> Wischer</span> <kbd>E</kbd> Aussteigen <kbd>F</kbd> Vollbild <kbd>R</kbd> Reset <kbd>H</kbd> Hupe</span>
         </footer>
 
         <div class="mobile-drive-controls" aria-label="Touch-Fahrsteuerung">
@@ -230,6 +366,7 @@
         <section id="outside" class="outside" aria-label="Außenansicht" hidden>
             <img id="outside-image" src="assets/outside-front-closed.jpg" alt="Vorderseite des Tesla">
             <video id="outside-video" muted playsinline preload="auto" aria-hidden="true" hidden></video>
+            <canvas id="outside-snow" class="outside-snow" aria-hidden="true"></canvas>
             <div id="outside-gifts" class="outside-gifts" aria-hidden="true" hidden>
                 <img src="assets/delivery-gift.png" alt="">
                 <img src="assets/delivery-gift.png" alt="">
@@ -263,7 +400,15 @@
 
     <script src="assets/arcade-sound-data.js"></script>
     <script src="assets/arcade-hover-sound-data.js"></script>
+    <script src="assets/cybertruck-animation-data.js"></script>
+    <script src="assets/cybertruck-horn-data.js"></script>
+    <script src="assets/cybertruck-seat-sound-data.js"></script>
     <script src="drive-world.js"></script>
+    <script src="tesla-race.js"></script>
+    <script src="game-2048.js"></script>
+    <script src="frog-jump.js"></script>
+    <script src="fruit-knight.js"></script>
+    <script src="car-parking.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

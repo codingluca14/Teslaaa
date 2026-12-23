@@ -4,7 +4,9 @@
     const canvas = document.getElementById('scene');
     const context = canvas.getContext('2d');
     const doorVideo = document.getElementById('door-video');
+    const cybertruckDoorVideo = document.getElementById('cybertruck-door-video');
     const viewer = document.getElementById('viewer');
+    const vehiclePicker = document.getElementById('vehicle-picker');
     const speedOutput = document.getElementById('speed');
     const gearOutput = document.getElementById('gear');
     const statusOutput = document.getElementById('drive-status');
@@ -14,10 +16,19 @@
     const ambienceAudio = document.getElementById('ambience-audio');
     const doorOpenAudio = document.getElementById('door-open-audio');
     const hornAudio = document.getElementById('horn-audio');
+    const cybertruckHornAudio = new Audio();
+    if (window.cybertruckHornData) cybertruckHornAudio.src = window.cybertruckHornData;
+    const cybertruckSeatAudio = new Audio();
+    if (window.cybertruckSeatSoundData) cybertruckSeatAudio.src = window.cybertruckSeatSoundData;
+    const cybertruckWiperAudio = new Audio('assets/cybertruck-wiper-sound.mp3');
+    cybertruckWiperAudio.loop = true;
+    cybertruckWiperAudio.preload = 'auto';
     const speedWarningAudio = document.getElementById('speed-warning-audio');
     const outside = document.getElementById('outside');
     const outsideImage = document.getElementById('outside-image');
     const outsideVideo = document.getElementById('outside-video');
+    const outsideSnow = document.getElementById('outside-snow');
+    const outsideSnowContext = outsideSnow.getContext('2d');
     const outsideStatus = document.getElementById('outside-status');
     const outsideFront = document.getElementById('outside-front');
     const outsideRear = document.getElementById('outside-rear');
@@ -51,24 +62,49 @@
     drivePlayerCar.src = 'assets/video-drive-tesla.png';
     const drivePlayerCarAngle = new Image();
     drivePlayerCarAngle.src = 'assets/video-drive-tesla-angle.png';
+    const cybertruckBackground = new Image();
+    cybertruckBackground.src = 'assets/cybertruck-cockpit-background.png';
+    const cybertruckWheel = new Image();
+    cybertruckWheel.src = 'assets/cybertruck-wheel.png';
+    const cybertruckDoor = new Image();
+    cybertruckDoor.src = 'assets/cybertruck-door-open.jpg';
+    const cybertruckPassengerDoor = new Image();
+    cybertruckPassengerDoor.src = 'assets/cybertruck-passenger-open.jpg';
+    const cybertruckSeatUp = new Image();
+    cybertruckSeatUp.src = 'assets/cybertruck-seat-up.jpg';
     const gameOverlay = document.getElementById('game-overlay');
+    const frogIntro = document.getElementById('frog-intro');
+    const frogTitleScreen = document.getElementById('frog-title-screen');
+    const frogInstructions = document.getElementById('frog-instructions');
     const gameScoreOutput = document.getElementById('game-score');
     const deliveryHud = document.getElementById('delivery-hud');
     const deliveryAction = document.getElementById('delivery-action');
+    const raceShellAction = document.getElementById('race-shell-action');
 
-    const views = [
-        { name: 'Cockpit', src: 'assets/tesla-interior.png', rotateWheel: true },
-        { name: 'Cockpit nah', src: 'assets/cockpit-close.png' },
-        { name: 'Seitensicht', src: 'assets/cockpit-side.png' },
-        { name: 'Weitwinkel', src: 'assets/cockpit-wide.png' },
-        { name: 'Rückblick', src: 'assets/rear-view.png' }
-    ].map(view => {
+    const vehicleViews = Object.fromEntries(Object.entries({
+        tesla: [
+            { name: 'Cockpit', src: 'assets/tesla-interior.png', rotateWheel: true },
+            { name: 'Cockpit nah', src: 'assets/cockpit-close.png' },
+            { name: 'Seitensicht', src: 'assets/cockpit-side.png' },
+            { name: 'Weitwinkel', src: 'assets/cockpit-wide.png' },
+            { name: 'Rückblick', src: 'assets/rear-view.png' }
+        ],
+        cybertruck: [
+            { name: 'Cockpit', src: 'assets/cybertruck-cockpit.png' },
+            { name: 'Rückblick', src: 'assets/cybertruck-rear.png' }
+        ]
+    }).map(([vehicle, entries]) => [vehicle, entries.map(view => {
         const image = new Image();
         image.src = view.src;
         return { ...view, image };
-    });
+    })]));
 
+    let activeVehicle = 'tesla';
+    let views = vehicleViews[activeVehicle];
     let activeView = 0;
+    let passengerDoorOpen = false;
+    let rearSeatRaised = false;
+    let visibleCybertruckDoor = 'driver';
 
     const state = {
         yaw: 0,
@@ -87,11 +123,21 @@
         doorOpen: false,
         doorProgress: 0,
         doorAnimating: false,
+        wiperMode: 0,
+        wiperPhase: 0,
         lastTime: performance.now()
     };
 
     const keys = new Set();
     const particles = [];
+    const snowflakes = Array.from({ length: 85 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        speed: .035 + Math.random() * .075,
+        drift: (Math.random() - .5) * .025,
+        radius: .001 + Math.random() * .002,
+        alpha: .35 + Math.random() * .55
+    }));
     let audioContext;
     let soundEnabled = false;
     let soundMuted = false;
@@ -102,8 +148,13 @@
     let gameAnimationFrame = 0;
     let gameLastTime = 0;
     let doorAnimationTimeout = 0;
+    let cybertruckDoorAnimation = null;
     let outsideView = 'front';
-    const outsideOpen = { front: false, rear: false };
+    const outsideOpenByVehicle = {
+        tesla: { front: false, rear: false },
+        cybertruck: { front: false, rear: false }
+    };
+    let outsideOpen = outsideOpenByVehicle.tesla;
     let outsideAnimating = false;
     let deliveryOutside = false;
     let snakeAccumulator = 0;
@@ -111,6 +162,9 @@
     let gameSession = 0;
     let videoPlayPending = false;
     let videoSteeringPointer = null;
+    let fruitSwipePointer = null;
+    let parkingPointer = null;
+    let game2048Pointer = null;
     let videoSourcePromise = null;
     let videoSourceReady = false;
     let videoDriveMode = 'delivery';
@@ -119,11 +173,21 @@
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
     const lerp = (start, end, amount) => start + (end - start) * amount;
 
+    function cybertruckVideoSource(side, direction) {
+        if (window.location.protocol === 'file:' && window.cybertruckAnimationData) {
+            return `data:video/mp4;base64,${window.cybertruckAnimationData[`${side}-${direction}`]}`;
+        }
+        return `assets/cybertruck-${side}-${direction}.mp4`;
+    }
+
     function resize() {
         const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.round(window.innerWidth * pixelRatio);
         canvas.height = Math.round(window.innerHeight * pixelRatio);
         context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        outsideSnow.width = canvas.width;
+        outsideSnow.height = canvas.height;
+        outsideSnowContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     }
 
     function updateControls(delta) {
@@ -186,9 +250,94 @@
         );
     }
 
+    function updateWipers(delta) {
+        if (!state.wiperMode) return;
+        const frequency = state.wiperMode === 1 ? 1.35 : 2.7;
+        state.wiperPhase += delta * frequency * Math.PI * 2;
+    }
+
+    function updateWiperButton() {
+        const button = document.getElementById('wiper-toggle');
+        const label = document.getElementById('wiper-label');
+        const visible = activeVehicle === 'cybertruck' && activeView === 0 && !doorViewOpen();
+        button.hidden = !visible;
+        button.setAttribute('aria-pressed', String(state.wiperMode !== 0));
+        button.setAttribute(
+            'aria-label',
+            state.wiperMode === 0 ? 'Scheibenwischer einschalten'
+                : state.wiperMode === 1 ? 'Scheibenwischer auf schnell stellen'
+                : 'Scheibenwischer ausschalten'
+        );
+        label.textContent = state.wiperMode === 0 ? 'Wischer aus'
+            : state.wiperMode === 1 ? 'Wischer langsam'
+            : 'Wischer schnell';
+        updateWiperAudio();
+    }
+
+    function doorViewOpen() {
+        return state.doorOpen || passengerDoorOpen;
+    }
+
+    function toggleWipers() {
+        if (activeVehicle !== 'cybertruck') return;
+        state.wiperMode = (state.wiperMode + 1) % 3;
+        updateWiperButton();
+        updateWiperAudio();
+    }
+
+    function updateWiperAudio() {
+        if (state.wiperMode === 0 || soundMuted || activeVehicle !== 'cybertruck'
+            || activeView !== 0 || doorViewOpen()) {
+            cybertruckWiperAudio.pause();
+            cybertruckWiperAudio.currentTime = 0;
+            return;
+        }
+        cybertruckWiperAudio.playbackRate = state.wiperMode === 1 ? .82 : 1.35;
+        cybertruckWiperAudio.play().catch(error => {
+            if (error.name === 'AbortError') return;
+            statusOutput.textContent = 'Wischerton konnte nicht abgespielt werden';
+            console.error('Der Wischerton konnte nicht abgespielt werden:', error);
+        });
+    }
+
+    function drawCybertruckWipers(context, x, y, drawnWidth, drawnHeight) {
+        if (!state.wiperMode) return;
+        const pivotX = x + drawnWidth * .49;
+        const pivotY = y + drawnHeight * .38;
+        const sweep = Math.sin(state.wiperPhase);
+        const angle = -1.78 + sweep * .72;
+        const length = drawnWidth * .34;
+        const endX = pivotX + Math.cos(angle) * length;
+        const endY = pivotY + Math.sin(angle) * length;
+
+        context.save();
+        context.lineCap = 'round';
+        context.lineJoin = 'round';
+        context.strokeStyle = 'rgba(9, 12, 15, .95)';
+        context.lineWidth = Math.max(4, drawnWidth * .006);
+        context.beginPath();
+        context.moveTo(pivotX, pivotY);
+        context.lineTo(pivotX + (endX - pivotX) * .35, pivotY + (endY - pivotY) * .35 - drawnHeight * .015);
+        context.lineTo(endX, endY);
+        context.stroke();
+        context.strokeStyle = 'rgba(220, 232, 238, .72)';
+        context.lineWidth = Math.max(2, drawnWidth * .003);
+        context.beginPath();
+        context.moveTo(pivotX + (endX - pivotX) * .08, pivotY + (endY - pivotY) * .08);
+        context.lineTo(endX - (endX - pivotX) * .08, endY - (endY - pivotY) * .08);
+        context.stroke();
+        context.restore();
+    }
+
     function drawImage(now) {
         const view = views[activeView];
-        const image = view.image;
+        const doorView = activeVehicle === 'cybertruck' && (state.doorOpen || passengerDoorOpen);
+        const wheelView = activeVehicle === 'cybertruck' && activeView === 0 && !doorView;
+        const image = doorView ? visibleCybertruckDoor === 'passenger' ? cybertruckPassengerDoor : cybertruckDoor
+            : activeVehicle === 'cybertruck' && activeView === 1 && rearSeatRaised ? cybertruckSeatUp
+            : wheelView && cybertruckBackground.complete && cybertruckBackground.naturalWidth
+                && cybertruckWheel.complete && cybertruckWheel.naturalWidth
+                ? cybertruckBackground : view.image;
         if (!image.complete || !image.naturalWidth) return;
 
         const width = window.innerWidth;
@@ -212,6 +361,59 @@
         context.translate(-width / 2, -height / 2);
         context.drawImage(image, x, y, drawnWidth, drawnHeight);
 
+        if (activeVehicle === 'cybertruck') {
+            const windows = doorView && visibleCybertruckDoor === 'passenger'
+                ? [[[.47, .34], [.68, .15], [.82, .18], [.83, .3], [.68, .42], [.47, .47]]]
+                : doorView
+                ? [[[0, .2], [.27, .14], [.68, .47], [.66, .55], [.26, .53], [.03, .76]]]
+                : activeView === 0
+                    ? [[[.02, .19], [.68, .16], [.59, .25], [.76, .25], [.89, .19], [.88, .29], [.72, .36], [.14, .40]]]
+                    : rearSeatRaised
+                        ? [[[.25, 0], [.5, 0], [.5, .08], [.31, .12]]]
+                        : [[[0, 0], [1, 0], [1, .24], [.44, .24], [0, .12]]];
+            context.save();
+            context.beginPath();
+            windows.forEach(polygon => {
+                polygon.forEach(([px, py], index) => {
+                    if (index === 0) context.moveTo(x + px * drawnWidth, y + py * drawnHeight);
+                    else context.lineTo(x + px * drawnWidth, y + py * drawnHeight);
+                });
+                context.closePath();
+            });
+            context.clip();
+            drawSnow(context, x, y, drawnWidth, drawnHeight);
+            if (activeView === 0 && !doorView) drawCybertruckWipers(context, x, y, drawnWidth, drawnHeight);
+            context.restore();
+
+            if (activeVehicle === 'cybertruck' && activeView === 0 && !doorView) {
+                context.save();
+                context.lineJoin = 'round';
+                context.lineCap = 'round';
+                context.strokeStyle = 'rgba(4, 6, 8, .96)';
+                context.lineWidth = Math.max(5, drawnWidth * .007);
+                context.beginPath();
+                const windshield = windows[0];
+                windshield.forEach(([px, py], index) => {
+                    if (index === 0) context.moveTo(x + px * drawnWidth, y + py * drawnHeight);
+                    else context.lineTo(x + px * drawnWidth, y + py * drawnHeight);
+                });
+                context.closePath();
+                context.stroke();
+                context.restore();
+            }
+        }
+
+        if (wheelView && image === cybertruckBackground) {
+            const wheelX = x + image.naturalWidth * .337 * scale;
+            const wheelY = y + image.naturalHeight * .85 * scale;
+            context.save();
+            context.translate(wheelX, wheelY);
+            context.rotate(state.wheelAngle);
+            context.translate(-wheelX, -wheelY);
+            context.drawImage(cybertruckWheel, x, y, drawnWidth, drawnHeight);
+            context.restore();
+        }
+
         if (view.rotateWheel) {
             const wheelX = x + image.naturalWidth * .425 * scale;
             const wheelY = y + image.naturalHeight * .79 * scale;
@@ -227,8 +429,33 @@
             context.drawImage(image, x, y, drawnWidth, drawnHeight);
             context.restore();
         }
+
         context.restore();
     }
+
+    function drawSnow(target, x, y, width, height) {
+        target.save();
+        for (const flake of snowflakes) {
+            target.beginPath();
+            target.fillStyle = `rgba(235, 248, 255, ${flake.alpha})`;
+            target.arc(x + flake.x * width, y + flake.y * height,
+                Math.max(.8, flake.radius * width), 0, Math.PI * 2);
+            target.fill();
+        }
+        target.restore();
+    }
+
+    function updateSnow(delta) {
+        for (const flake of snowflakes) {
+            flake.y = (flake.y + flake.speed * delta) % 1;
+            flake.x = (flake.x + flake.drift * delta + 1) % 1;
+        }
+        outsideSnowContext.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        if (activeVehicle === 'cybertruck' && !outside.hidden && !deliveryOutside) {
+            drawSnow(outsideSnowContext, 0, 0, window.innerWidth, window.innerHeight);
+        }
+    }
+
     function spawnParticles(delta) {
         if (state.speed < 18) return;
 
@@ -296,7 +523,9 @@
         updateControls(delta);
         updateSpeedWarning();
         updateCamera(delta);
+        updateWipers(delta);
         spawnParticles(delta);
+        updateSnow(delta);
 
         context.clearRect(0, 0, window.innerWidth, window.innerHeight);
         drawImage(now);
@@ -307,13 +536,26 @@
     }
 
     function reset() {
+        window.clearTimeout(doorAnimationTimeout);
+        doorAnimationTimeout = 0;
+        cybertruckDoorAnimation = null;
+        cybertruckDoorVideo.pause();
+        cybertruckDoorVideo.hidden = true;
+        cybertruckSeatAudio.pause();
+        viewer.classList.remove('cybertruck-door-animating');
         state.targetYaw = 0;
         state.targetPitch = 0;
         state.targetZoom = 1;
         state.speed = 1;
+        state.wiperMode = 0;
+        state.wiperPhase = 0;
+        cybertruckWiperAudio.pause();
+        cybertruckWiperAudio.currentTime = 0;
         updateSpeedWarning();
         state.steering = 0;
         state.doorOpen = false;
+        passengerDoorOpen = false;
+        rearSeatRaised = false;
         state.doorAnimating = false;
         doorVideo.pause();
         doorVideo.currentTime = 0;
@@ -331,6 +573,12 @@
     }
 
     function switchCamera() {
+        if (state.doorAnimating) return;
+        if (activeVehicle === 'cybertruck' && (state.doorOpen || passengerDoorOpen)) {
+            state.doorOpen = false;
+            passengerDoorOpen = false;
+            updateDoorButton();
+        }
         activeView = (activeView + 1) % views.length;
         document.getElementById('camera-label').textContent = views[activeView].name;
         state.targetYaw = 0;
@@ -338,10 +586,16 @@
         state.targetZoom = 1;
         doorVideo.hidden = true;
         doorVideo.pause();
+        updateSeatButton();
+        updateWiperButton();
     }
 
     function toggleDoor() {
         if (state.doorAnimating) return;
+        if (activeVehicle === 'cybertruck') {
+            animateCybertruckPart('driver');
+            return;
+        }
         state.doorOpen = !state.doorOpen;
         doorVideo.hidden = false;
         if (state.doorOpen) {
@@ -371,6 +625,7 @@
             doorVideo.pause();
             doorVideo.playbackRate = 1;
             const closeFrame = () => {
+                if (!state.doorAnimating) return;
                 if (!state.doorOpen && doorVideo.currentTime > .04) {
                     doorVideo.currentTime = Math.max(0, doorVideo.currentTime - 1 / 30);
                     requestAnimationFrame(closeFrame);
@@ -386,6 +641,12 @@
 
     function updateDoorButton() {
         const doorButton = document.getElementById('door');
+        const passengerButton = document.getElementById('passenger-door');
+        doorButton.disabled = state.doorAnimating;
+        passengerButton.disabled = state.doorAnimating;
+        viewer.classList.toggle('cybertruck-door-open', activeVehicle === 'cybertruck' && (state.doorOpen || passengerDoorOpen));
+        passengerButton.setAttribute('aria-pressed', String(passengerDoorOpen));
+        passengerButton.textContent = passengerDoorOpen ? 'Beifahrertür schließen' : 'Beifahrertür öffnen';
         doorButton.setAttribute('aria-pressed', String(state.doorOpen));
         doorButton.setAttribute(
             'aria-label',
@@ -393,6 +654,18 @@
         );
         document.getElementById('door-label').textContent =
             state.doorOpen ? 'Tür schließen' : 'Tür öffnen';
+        updateSeatButton();
+        updateWiperButton();
+    }
+
+    function updateSeatButton() {
+        const button = document.getElementById('rear-seat-toggle');
+        const rearView = activeVehicle === 'cybertruck' && activeView === 1;
+        viewer.classList.toggle('cybertruck-rear-view', rearView);
+        button.hidden = !rearView || state.doorOpen || passengerDoorOpen;
+        button.disabled = state.doorAnimating;
+        button.setAttribute('aria-pressed', String(rearSeatRaised));
+        button.textContent = rearSeatRaised ? 'Sitzfläche herunterklappen' : 'Sitzfläche hochklappen';
     }
 
     function finishDoorAnimation() {
@@ -410,17 +683,90 @@
         state.targetZoom = 1;
         keys.clear();
         statusOutput.textContent = 'Bereit zum Fahren';
+        updateDoorButton();
     }
 
     doorVideo.addEventListener('ended', finishDoorAnimation);
 
+    function animateCybertruckPart(side) {
+        if (state.doorAnimating) return;
+        const opening = side === 'driver' ? !state.doorOpen
+            : side === 'passenger' ? !passengerDoorOpen : !rearSeatRaised;
+        const animation = { side, opening };
+        cybertruckDoorAnimation = animation;
+        state.doorAnimating = true;
+        keys.clear();
+        viewer.classList.add('cybertruck-door-animating');
+        updateDoorButton();
+        cybertruckDoorVideo.setAttribute('aria-label', side === 'seat' ? 'Rücksitzanimation' : 'Cybertruck-Türanimation');
+        cybertruckDoorVideo.hidden = true;
+        cybertruckDoorVideo.src = cybertruckVideoSource(side, opening ? 'opening' : 'closing');
+        if (side === 'seat' && !soundMuted) {
+            cybertruckSeatAudio.currentTime = 0;
+            cybertruckSeatAudio.play().catch(error => {
+                if (error.name === 'AbortError') return;
+                statusOutput.textContent = 'Sitzsound konnte nicht abgespielt werden';
+                console.error('Der Sitzsound konnte nicht abgespielt werden:', error);
+            });
+        }
+        cybertruckDoorVideo.play().catch(error => {
+            if (cybertruckDoorAnimation === animation) failCybertruckDoorAnimation(error);
+        });
+        doorAnimationTimeout = window.setTimeout(() => {
+            if (cybertruckDoorAnimation === animation) {
+                failCybertruckDoorAnimation(new Error('Zeitüberschreitung bei der Animation'));
+            }
+        }, 10000);
+    }
+
+    function stopCybertruckDoorAnimation() {
+        window.clearTimeout(doorAnimationTimeout);
+        doorAnimationTimeout = 0;
+        cybertruckDoorAnimation = null;
+        state.doorAnimating = false;
+        cybertruckDoorVideo.pause();
+        cybertruckDoorVideo.hidden = true;
+        viewer.classList.remove('cybertruck-door-animating');
+        updateDoorButton();
+    }
+
+    function failCybertruckDoorAnimation(error) {
+        if (!cybertruckDoorAnimation) return;
+        cybertruckSeatAudio.pause();
+        stopCybertruckDoorAnimation();
+        statusOutput.textContent = 'Animation konnte nicht abgespielt werden';
+        console.error('Die Cybertruck-Animation konnte nicht abgespielt werden:', error);
+    }
+
+    cybertruckDoorVideo.addEventListener('playing', () => {
+        if (cybertruckDoorAnimation) cybertruckDoorVideo.hidden = false;
+    });
+    cybertruckDoorVideo.addEventListener('ended', () => {
+        if (!cybertruckDoorAnimation) return;
+        const { side, opening } = cybertruckDoorAnimation;
+        if (side === 'driver') state.doorOpen = opening;
+        else if (side === 'passenger') passengerDoorOpen = opening;
+        else rearSeatRaised = opening;
+        if (side !== 'seat') visibleCybertruckDoor = opening ? side : state.doorOpen ? 'driver' : 'passenger';
+        state.targetYaw = 0;
+        state.targetPitch = 0;
+        state.targetZoom = 1;
+        stopCybertruckDoorAnimation();
+    });
+    cybertruckDoorVideo.addEventListener('error', () => {
+        if (cybertruckDoorAnimation) failCybertruckDoorAnimation(cybertruckDoorVideo.error);
+    });
+
     function renderOutside() {
+        const cybertruckOutside = activeVehicle === 'cybertruck' && !deliveryOutside;
         const isFront = outsideView === 'front';
-        const label = isFront ? 'Frunk' : 'Kofferraum';
+        const label = isFront ? 'Frunk' : cybertruckOutside ? 'Ladefläche' : 'Kofferraum';
         const action = `${label} ${outsideOpen[outsideView] ? 'schließen' : 'öffnen'}`;
-        outsideImage.src = `assets/outside-${outsideView}-${outsideOpen[outsideView] ? 'open' : 'closed'}.jpg`;
-        outsideImage.alt = isFront ? 'Vorderseite des Tesla' : 'Rückseite des Tesla';
-        outsideStatus.textContent = isFront ? 'Vorderseite' : 'Rückseite';
+        outsideImage.src = cybertruckOutside
+            ? `assets/cybertruck-${outsideView}-${outsideOpen[outsideView] ? 'open' : 'closed'}.jpg`
+            : `assets/outside-${outsideView}-${outsideOpen[outsideView] ? 'open' : 'closed'}.jpg`;
+        outsideImage.alt = `${isFront ? 'Vorderseite' : 'Rückseite'} des ${cybertruckOutside ? 'Cybertruck' : 'Tesla'}`;
+        outsideStatus.textContent = `${isFront ? 'Vorderseite' : 'Rückseite'}${cybertruckOutside ? ' · Cybertruck' : ''}`;
         outsideFront.setAttribute('aria-pressed', String(isFront));
         outsideRear.setAttribute('aria-pressed', String(!isFront));
         outsideAction.textContent = action;
@@ -464,6 +810,7 @@
 
     function openDeliveryOutside() {
         deliveryOutside = true;
+        outsideOpen = outsideOpenByVehicle.tesla;
         outsideView = 'front';
         outsideOpen.front = gameState.delivery.hatches.front;
         outsideOpen.rear = gameState.delivery.hatches.rear;
@@ -479,6 +826,7 @@
         if (outsideAnimating) return;
         outside.hidden = true;
         deliveryOutside = false;
+        outsideOpen = outsideOpenByVehicle[activeVehicle];
         viewer.classList.remove('outside-active');
         gameKeys.clear();
         updateDeliveryHud();
@@ -538,7 +886,10 @@
         outsideAnimating = true;
         const direction = outsideOpen[outsideView] ? 'closing' : 'opening';
         outsideVideo.hidden = true;
-        outsideVideo.src = `assets/outside-${outsideView}-${direction}.mp4`;
+        const prefix = activeVehicle === 'cybertruck' && !deliveryOutside ? 'cybertruck' : 'outside';
+        outsideVideo.src = prefix === 'cybertruck'
+            ? cybertruckVideoSource(outsideView, direction)
+            : `assets/outside-${outsideView}-${direction}.mp4`;
         renderOutside();
         outsideVideo.play().catch(error => {
             if (error.name !== 'AbortError') outsideAnimationFailed(error);
@@ -589,11 +940,13 @@
     async function toggleSound() {
         if (!soundEnabled) {
             await enableSound();
+            updateWiperAudio();
             return;
         }
         soundEnabled = false;
         soundMuted = true;
         updateSpeedWarning();
+        updateWiperAudio();
         ambienceAudio.pause();
         ambienceAudio.currentTime = 0;
         soundButton.setAttribute('aria-pressed', 'false');
@@ -602,8 +955,9 @@
     }
 
     function playHorn() {
-        hornAudio.currentTime = 0;
-        hornAudio.play().catch(error => {
+        const audio = activeVehicle === 'cybertruck' ? cybertruckHornAudio : hornAudio;
+        audio.currentTime = 0;
+        audio.play().catch(error => {
             if (error.name === 'AbortError') return;
             statusOutput.textContent = 'Hupe konnte nicht abgespielt werden';
             console.error('Die Hupe konnte nicht abgespielt werden:', error);
@@ -666,6 +1020,10 @@
         gameOverlay.hidden = false;
     }
 
+    function raceCockpitImages() {
+        return activeVehicle === 'cybertruck' ? [cybertruckBackground, cybertruckWheel] : [driveCockpit];
+    }
+
     async function prepareVideoDrive() {
         if (window.location.protocol === 'file:') {
             driveVideo.preload = 'metadata';
@@ -720,24 +1078,59 @@
         const isVideoDrive = game === 'video-drive';
         const isWorld = isVideoDrive && videoDriveMode !== 'video';
         const isDelivery = isVideoDrive && videoDriveMode === 'delivery';
-        gameCanvas.width = 720;
-        gameCanvas.height = isWorld ? 400 : isVideoDrive ? 333 : 480;
+        gameCanvas.width = game === 'frog-jump' ? 520 : 720;
+        gameCanvas.height = game === 'frog-jump' ? 560 : isWorld ? 400 : isVideoDrive ? 333 : 480;
         gameCanvas.parentElement.classList.toggle('video-board', isVideoDrive && !isWorld);
         gameCanvas.parentElement.classList.toggle('world-board', isWorld);
+        gameCanvas.parentElement.classList.toggle('frog-board', game === 'frog-jump');
         driveVideo.hidden = !isVideoDrive || isWorld;
         driveModes.hidden = !isVideoDrive;
         driveModes.querySelectorAll('button').forEach(button => {
             button.setAttribute('aria-pressed', String(button.dataset.driveMode === videoDriveMode));
         });
-        document.querySelector('.touch-controls').hidden = ['tic-tac-toe', 'hangman'].includes(game);
+        document.querySelector('.touch-controls').hidden = ['tic-tac-toe', 'hangman', 'fruit-knight'].includes(game);
         deliveryHud.hidden = true;
         deliveryAction.hidden = true;
+        raceShellAction.hidden = game !== 'race';
+        raceShellAction.disabled = true;
         document.querySelector('.arcade-main').scrollTop = 0;
         document.getElementById('arcade-title').hidden = true;
         gamePicker.hidden = true;
         gameStage.hidden = false;
+        gameStage.classList.toggle('race-stage', game === 'race');
         gameScoreOutput.textContent = '0';
+        document.querySelector('.game-score span').textContent = game === 'race' ? 'PLATZ' : game === 'car-parking' ? 'LEVEL' : 'PUNKTE';
         const gameDetails = {
+            race: {
+                title: 'Tesla Race',
+                instructions: 'Fahre drei Runden und wirf gesammelte Panzer auf Gegner.',
+                controls: '↑ / W GAS · ↓ / S BREMSEN · ← / → LENKEN · Q PANZER',
+                intro: 'Fahre drei Runden gegen drei Gegner. Sammle blaue Blitze für einen Boost und grüne Panzer als Wurfgeschoss. Mit Q oder dem Button wirfst du den Panzer geradeaus auf Gegner in deiner Spur.'
+            },
+            'car-parking': {
+                title: 'Car Parking',
+                instructions: 'Schiebe die Autos zur Seite und befreie das rote Auto in 12 Levels.',
+                controls: 'AUTOS ZIEHEN · Q AUTO WÄHLEN · PFEILTASTEN ZUM SCHIEBEN',
+                intro: 'Ziehe die Autos mit der Maus oder dem Finger in ihre Fahrtrichtung und schiebe das rote Auto zur Ausfahrt. Die ersten neun Levels sind leichter, ab Level 10 wird es schwieriger. Du hast pro Level 90 Sekunden und drei Leben. Läuft die Zeit ab, verlierst du ein Leben und erhältst erneut 90 Sekunden. Mit Q wählst du ein Auto und mit den Pfeiltasten verschiebst du es.'
+            },
+            2048: {
+                title: '2048',
+                instructions: 'Verschiebe gleiche Zahlen zusammen und erreiche die Zahl 2048.',
+                controls: 'PFEILTASTEN, WASD, TOUCH ODER MIT DER MAUS WISCHEN',
+                intro: 'Bewege alle Felder in eine Richtung. Treffen zwei gleiche Zahlen aufeinander, verschmelzen sie zu ihrem doppelten Wert. Nach jedem gültigen Zug entsteht eine neue 2 oder 4. Erreiche 2048, bevor das Feld blockiert ist.'
+            },
+            'frog-jump': {
+                title: 'Jumper Frog',
+                instructions: 'Überquere Straße und Fluss in 12 immer schnelleren Levels.',
+                controls: 'PFEILTASTEN ODER W A S D · AUCH PER TOUCH',
+                intro: 'Weiche den Autos aus und springe auf Baumstämme und Schildkröten, um den Fluss zu überqueren. Fülle in jedem der 12 Levels alle fünf Zielplätze. Mit jedem Level werden die Autos schneller. Zu Beginn jedes Levels erhältst du wieder fünf Leben. Eine Fliege gibt Extrapunkte.'
+            },
+            'fruit-knight': {
+                title: 'Fruit Knight',
+                instructions: 'Schneide Früchte und vermeide Bomben.',
+                controls: 'MIT MAUS ODER FINGER ÜBER FRÜCHTE WISCHEN',
+                intro: 'Halte die Maustaste gedrückt oder wische mit dem Finger über die Früchte. Schneide mehrere Früchte in einem Wisch für Combopunkte. Bomben und verpasste Früchte kosten ein Leben. Du hast drei Leben.'
+            },
             snake: {
                 title: 'Snake',
                 instructions: 'Sammle Punkte und weiche deinem eigenen Schwanz aus.',
@@ -796,8 +1189,36 @@
         document.getElementById('game-controls-hint').textContent = gameDetails.controls;
         gameCanvas.setAttribute('aria-label', `Spielfeld ${gameDetails.title}`);
         document.getElementById('game-title').focus({ preventScroll: true });
-        showGameOverlay('Bereit?', gameDetails.intro, 'Spiel starten');
-        if (isWorld && (!driveCockpit.complete || !driveCockpit.naturalWidth
+        frogIntro.hidden = game !== 'frog-jump';
+        if (game === 'frog-jump') {
+            gameState = new window.FrogJump();
+            gameState.drawTitle(gameContext);
+            frogTitleScreen.hidden = false;
+            frogInstructions.hidden = true;
+            gameOverlay.hidden = true;
+            document.getElementById('frog-play').focus({ preventScroll: true });
+        } else {
+            showGameOverlay('Bereit?', gameDetails.intro, 'Spiel starten');
+        }
+        if (game === 'race' && raceCockpitImages().some(image => !image.complete || !image.naturalWidth)) {
+            const session = gameSession;
+            const startButton = document.getElementById('game-start');
+            const restartButton = document.getElementById('game-restart');
+            startButton.disabled = true;
+            restartButton.disabled = true;
+            showGameOverlay('Cockpit wird geladen', 'Dein Fahrzeug wird für das Rennen vorbereitet.', 'Bitte warten');
+            try {
+                await Promise.all(raceCockpitImages().map(image => image.decode()));
+                if (session !== gameSession) return;
+                showGameOverlay('Bereit?', gameDetails.intro, 'Spiel starten');
+            } catch (error) {
+                if (session !== gameSession) return;
+                console.error('Das Renncockpit konnte nicht geladen werden:', error);
+                showGameOverlay('Cockpit nicht verfügbar', 'Das Fahrzeugbild konnte nicht geladen werden. Bitte versuche es erneut.', 'Erneut versuchen');
+            }
+            startButton.disabled = false;
+            restartButton.disabled = false;
+        } else if (isWorld && (!driveCockpit.complete || !driveCockpit.naturalWidth
             || !driveRoadTexture.complete || !driveRoadTexture.naturalWidth
             || (isDelivery && (!driveGift.complete || !driveGift.naturalWidth
                 || !drivePlayerCar.complete || !drivePlayerCar.naturalWidth
@@ -844,9 +1265,12 @@
 
     function stopGame() {
         gameRunning = false;
+        raceShellAction.disabled = true;
         gameSession += 1;
         videoPlayPending = false;
         videoSteeringPointer = null;
+        fruitSwipePointer = null;
+        parkingPointer = null;
         driveVideo.pause();
         gameKeys.clear();
         if (gameAnimationFrame) {
@@ -857,6 +1281,7 @@
 
     function returnToGamePicker() {
         stopGame();
+        frogIntro.hidden = true;
         activeGame = '';
         driveVideo.hidden = true;
         document.querySelector('.arcade-main').scrollTop = 0;
@@ -907,8 +1332,18 @@
         }
     }
 
+    function throwRaceShell() {
+        if (!gameRunning || activeGame !== 'race') return;
+        if (gameState.throwShell()) raceShellAction.disabled = true;
+    }
+
     function startGame() {
         if (!activeGame) return;
+        if (activeGame === 'race' && raceCockpitImages().some(image => !image.complete || !image.naturalWidth)) {
+            raceCockpitImages().forEach(image => { image.src = image.src; });
+            openGame(activeGame);
+            return;
+        }
         if (activeGame === 'video-drive' && videoDriveMode !== 'video'
             && (!driveCockpit.complete || !driveCockpit.naturalWidth
                 || !driveRoadTexture.complete || !driveRoadTexture.naturalWidth
@@ -929,9 +1364,28 @@
         }
         if (!soundEnabled && !soundMuted) enableSound();
         stopGame();
+        frogIntro.hidden = true;
         gameScoreOutput.textContent = '0';
 
-        if (activeGame === 'snake') {
+        if (activeGame === 'race') {
+            gameState = new window.TeslaRace(activeVehicle);
+            setScore(`${gameState.position()} / 4`);
+            gameState.draw(gameContext, gameCanvas, raceCockpitImages()[0], cybertruckWheel);
+        } else if (activeGame === 'car-parking') {
+            gameState = new window.CarParking();
+            setScore(`${gameState.level} / ${gameState.totalLevels}`);
+            gameState.draw(gameContext);
+        } else if (activeGame === '2048') {
+            gameState = new window.Game2048();
+            setScore(gameState.score);
+            gameState.draw(gameContext);
+        } else if (activeGame === 'frog-jump') {
+            gameState = new window.FrogJump();
+            gameState.draw(gameContext);
+        } else if (activeGame === 'fruit-knight') {
+            gameState = new window.FruitKnight();
+            gameState.draw(gameContext);
+        } else if (activeGame === 'snake') {
             const centerX = Math.floor(gameCanvas.width / 2 / 24);
             const centerY = Math.floor(gameCanvas.height / 2 / 24);
             gameState = {
@@ -1808,9 +2262,57 @@
             gameAnimationFrame = 0;
             return;
         }
-        const delta = clamp((now - gameLastTime) / 1000, 0, .05);
+        const elapsed = Math.max(0, (now - gameLastTime) / 1000);
+        const delta = clamp(elapsed, 0, .05);
         gameLastTime = now;
-        if (activeGame === 'snake') {
+        if (activeGame === 'race') {
+            const steering = Number(gameKeys.has('arrowright') || gameKeys.has('d'))
+                - Number(gameKeys.has('arrowleft') || gameKeys.has('a'));
+            gameState.update(delta, gameKeys.has('arrowup') || gameKeys.has('w'),
+                gameKeys.has('arrowdown') || gameKeys.has('s'), steering);
+            raceShellAction.disabled = !gameState.hasShell || gameState.finished;
+            setScore(`${gameState.position()} / 4`);
+            gameState.draw(gameContext, gameCanvas, raceCockpitImages()[0], cybertruckWheel);
+            if (gameState.finished) {
+                finishGame('Ziel erreicht!', `Du bist auf Platz ${gameState.position()} von 4 ins Ziel gefahren!`);
+            }
+        } else if (activeGame === 'car-parking') {
+            gameState.update(elapsed);
+            setScore(`${gameState.level} / ${gameState.totalLevels}`);
+            gameState.draw(gameContext);
+            if (gameState.finished) {
+                if (gameState.won) {
+                    finishGame('Geschafft!', `Du hast das rote Auto aus allen ${gameState.totalLevels} Parkplätzen befreit!`);
+                } else {
+                    finishGame('Spiel vorbei', 'Deine Leben sind aufgebraucht. Versuche es noch einmal!');
+                }
+            }
+        } else if (activeGame === '2048') {
+            setScore(gameState.score);
+            gameState.draw(gameContext);
+            if (gameState.finished) {
+                if (gameState.won) finishGame('2048 erreicht!', `Geschafft! Dein Punktestand ist ${gameState.score}.`);
+                else finishGame('Keine Züge mehr', `Das Feld ist voll. Du hast ${gameState.score} Punkte erreicht.`);
+            }
+        } else if (activeGame === 'frog-jump') {
+            gameState.update(delta);
+            setScore(gameState.score);
+            gameState.draw(gameContext);
+            if (gameState.finished) {
+                if (gameState.won) {
+                    finishGame('Geschafft!', `Du hast alle ${gameState.totalLevels} Levels mit ${gameState.score} Punkten geschafft!`);
+                } else {
+                    finishGame('Spiel vorbei', `Du hast ${gameState.score} Punkte erreicht und Level ${gameState.level} erreicht.`);
+                }
+            }
+        } else if (activeGame === 'fruit-knight') {
+            gameState.update(delta);
+            setScore(gameState.score);
+            gameState.draw(gameContext);
+            if (gameState.finished) {
+                finishGame('Spiel vorbei', `Du hast ${gameState.score} Punkte erreicht.`);
+            }
+        } else if (activeGame === 'snake') {
             snakeAccumulator += delta * 1000;
             while (snakeAccumulator >= 125 && gameRunning) {
                 tickSnake();
@@ -1901,6 +2403,7 @@
 
     window.addEventListener('keydown', event => {
         const key = event.key.toLowerCase();
+        if (!vehiclePicker.hidden) return;
         if (!outside.hidden) {
             if (!event.repeat && (key === 'e' || key === 'escape')) enterCar();
             else if (!event.repeat && key === '1') showOutsideView('front');
@@ -1913,6 +2416,24 @@
                 event.preventDefault();
                 teslaScreen.hidden = true;
                 stopGame();
+            } else if (activeGame === '2048' && gameRunning) {
+                const directions = {
+                    arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down',
+                    arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right'
+                };
+                if (directions[key]) {
+                    event.preventDefault();
+                    if (!event.repeat) gameState.move(directions[key]);
+                }
+            } else if (activeGame === 'frog-jump' && gameRunning) {
+                const directions = {
+                    arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down',
+                    arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right'
+                };
+                if (directions[key]) {
+                    event.preventDefault();
+                    if (!event.repeat) gameState.hop(directions[key]);
+                }
             } else if (activeGame === 'snake') {
                 const directions = {
                     arrowup: { x: 0, y: -1 }, w: { x: 0, y: -1 },
@@ -1930,7 +2451,16 @@
             } else if (activeGame === 'video-drive' && videoDriveMode === 'delivery' && key === 'e') {
                 event.preventDefault();
                 if (!event.repeat) interactDelivery();
-            } else if (['drive', 'video-drive', 'stars'].includes(activeGame) && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(key)) {
+            } else if (activeGame === 'race' && key === 'q') {
+                event.preventDefault();
+                if (!event.repeat) throwRaceShell();
+            } else if (activeGame === 'car-parking' && gameRunning && key === 'q') {
+                event.preventDefault();
+                if (!event.repeat) gameState.selectNext();
+            } else if (activeGame === 'car-parking' && gameRunning && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
+                event.preventDefault();
+                gameState.move(key.slice(5));
+            } else if (['race', 'drive', 'video-drive', 'stars'].includes(activeGame) && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(key)) {
                 event.preventDefault();
                 gameKeys.add(key);
             } else if (activeGame === 'hangman' && /^[a-z]$/i.test(key)) {
@@ -1947,6 +2477,7 @@
         if (key === 'f' && !event.repeat) toggleFullscreen();
         if (key === 'c' && !event.repeat) switchCamera();
         if (key === 'o' && !event.repeat) toggleDoor();
+        if (key === 'x' && !event.repeat) toggleWipers();
         if (key === 'e' && !event.repeat) exitCar();
         if (key === 'h' && !event.repeat) playHorn();
     });
@@ -1959,6 +2490,8 @@
         keys.clear();
         gameKeys.clear();
         videoSteeringPointer = null;
+        fruitSwipePointer = null;
+        parkingPointer = null;
     });
     window.addEventListener('resize', resize);
 
@@ -1972,6 +2505,30 @@
         button.addEventListener('pointerdown', press);
         button.addEventListener('pointerup', release);
         button.addEventListener('pointercancel', release);
+    });
+
+    document.getElementById('change-vehicle').addEventListener('click', () => {
+        reset();
+        viewer.inert = true;
+        vehiclePicker.hidden = false;
+        vehiclePicker.querySelector(`[data-vehicle="${activeVehicle}"]`).focus();
+    });
+    vehiclePicker.querySelectorAll('[data-vehicle]').forEach(button => {
+        button.addEventListener('click', () => {
+            hornAudio.pause();
+            cybertruckHornAudio.pause();
+            activeVehicle = button.dataset.vehicle;
+            views = vehicleViews[activeVehicle];
+            outsideOpen = outsideOpenByVehicle[activeVehicle];
+            activeView = 0;
+            viewer.dataset.vehicle = activeVehicle;
+            document.getElementById('camera-label').textContent = views[0].name;
+            reset();
+            updateWiperButton();
+            vehiclePicker.hidden = true;
+            viewer.inert = false;
+            document.getElementById('change-vehicle').focus();
+        });
     });
 
     document.getElementById('reset').addEventListener('click', reset);
@@ -2011,6 +2568,14 @@
         button.addEventListener('click', () => openGame(button.dataset.game));
     });
     document.getElementById('game-start').addEventListener('click', startGame);
+    document.getElementById('frog-play').addEventListener('click', () => {
+        if (activeGame !== 'frog-jump' || gameRunning) return;
+        gameState.draw(gameContext);
+        frogTitleScreen.hidden = true;
+        frogInstructions.hidden = false;
+        document.getElementById('frog-begin').focus({ preventScroll: true });
+    });
+    document.getElementById('frog-begin').addEventListener('click', startGame);
     document.getElementById('game-restart').addEventListener('click', startGame);
     deliveryAction.addEventListener('click', interactDelivery);
     document.getElementById('back-games').addEventListener('click', returnToGamePicker);
@@ -2022,6 +2587,31 @@
     });
     gameCanvas.addEventListener('pointermove', event => {
         if (activeGame === 'breakout' && gameRunning) movePaddleTo(event.clientX);
+        if (gameRunning && activeGame === 'car-parking' && parkingPointer
+            && event.pointerId === parkingPointer.id && gameState.level === parkingPointer.level) {
+            const bounds = gameCanvas.getBoundingClientRect();
+            const car = gameState.cars[gameState.selected];
+            const coordinate = car.axis === 'h' ? event.clientX : event.clientY;
+            const scale = car.axis === 'h' ? gameCanvas.width / bounds.width : gameCanvas.height / bounds.height;
+            const desired = parkingPointer.startPosition
+                + Math.round((coordinate - parkingPointer.startCoordinate) * scale / window.CarParking.board.cell);
+            let current = car.axis === 'h' ? car.x : car.y;
+            while (current !== desired) {
+                const direction = car.axis === 'h' ? (desired > current ? 'right' : 'left')
+                    : (desired > current ? 'down' : 'up');
+                if (!gameState.move(direction)) break;
+                current = car.axis === 'h' ? car.x : car.y;
+            }
+        }
+        if (gameRunning && activeGame === 'fruit-knight' && fruitSwipePointer
+            && event.pointerId === fruitSwipePointer.id) {
+            const bounds = gameCanvas.getBoundingClientRect();
+            const x = (event.clientX - bounds.left) * gameCanvas.width / bounds.width;
+            const y = (event.clientY - bounds.top) * gameCanvas.height / bounds.height;
+            gameState.slice(fruitSwipePointer.x, fruitSwipePointer.y, x, y);
+            fruitSwipePointer.x = x;
+            fruitSwipePointer.y = y;
+        }
         if (videoSteeringPointer && event.pointerId === videoSteeringPointer.id) {
             const bounds = gameCanvas.getBoundingClientRect();
             const distance = (event.clientX - videoSteeringPointer.startX) * gameCanvas.width / bounds.width;
@@ -2038,7 +2628,30 @@
                 ? gameState.wheelBounds(gameCanvas.height)
                 : videoDriveMode === 'video' ? videoWheelBounds() : null
             : null;
-        if (activeGame === 'video-drive' && !videoSteeringPointer
+        if (activeGame === '2048' && gameState.newGameAt(x, y)) {
+            setScore(gameState.score);
+            gameState.draw(gameContext);
+            event.preventDefault();
+        } else if (activeGame === '2048' && !game2048Pointer && event.isPrimary && event.button === 0) {
+            game2048Pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            gameCanvas.setPointerCapture(event.pointerId);
+            event.preventDefault();
+        } else if (activeGame === 'car-parking' && !parkingPointer && event.isPrimary && event.button === 0
+            && gameState.selectAt(x, y)) {
+            const car = gameState.cars[gameState.selected];
+            parkingPointer = {
+                id: event.pointerId, level: gameState.level,
+                startCoordinate: car.axis === 'h' ? event.clientX : event.clientY,
+                startPosition: car.axis === 'h' ? car.x : car.y
+            };
+            gameCanvas.setPointerCapture(event.pointerId);
+            event.preventDefault();
+        } else if (activeGame === 'fruit-knight' && !fruitSwipePointer && event.isPrimary && event.button === 0) {
+            fruitSwipePointer = { id: event.pointerId, x, y };
+            gameState.beginSwipe();
+            gameCanvas.setPointerCapture(event.pointerId);
+            event.preventDefault();
+        } else if (activeGame === 'video-drive' && !videoSteeringPointer
             && wheel && Math.hypot((x - wheel.x) / wheel.rx, (y - wheel.y) / wheel.ry) <= 1) {
             videoSteeringPointer = { id: event.pointerId, startX: event.clientX, steering: 0 };
             gameCanvas.setPointerCapture(event.pointerId);
@@ -2055,16 +2668,34 @@
         }
     });
     const releaseVideoSteering = event => {
+        if (game2048Pointer && event.pointerId === game2048Pointer.id) {
+            const deltaX = event.clientX - game2048Pointer.x;
+            const deltaY = event.clientY - game2048Pointer.y;
+            if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) >= 24) {
+                gameState.move(Math.abs(deltaX) > Math.abs(deltaY)
+                    ? (deltaX > 0 ? 'right' : 'left')
+                    : (deltaY > 0 ? 'down' : 'up'));
+            }
+            game2048Pointer = null;
+        }
         if (videoSteeringPointer && event.pointerId === videoSteeringPointer.id) {
             videoSteeringPointer = null;
         }
+        if (fruitSwipePointer && event.pointerId === fruitSwipePointer.id) fruitSwipePointer = null;
+        if (parkingPointer && event.pointerId === parkingPointer.id) parkingPointer = null;
     };
     gameCanvas.addEventListener('pointerup', releaseVideoSteering);
     gameCanvas.addEventListener('pointercancel', releaseVideoSteering);
     gameCanvas.addEventListener('lostpointercapture', releaseVideoSteering);
 
     function stepNewGame(direction) {
-        if (activeGame === 'video-drive') {
+        if (activeGame === 'race') {
+            if (direction === 'left' || direction === 'right') {
+                gameState.lane = clamp(gameState.lane + (direction === 'left' ? -.15 : .15), -1.3, 1.3);
+            } else {
+                gameState.speed = clamp(gameState.speed + (direction === 'up' ? 5 : -5), 0, 52);
+            }
+        } else if (activeGame === 'video-drive') {
             if (gameState.delivery && gameState.delivery.onFoot) return;
             if (direction === 'left' || direction === 'right') {
                 gameState.steering = direction === 'left' ? -1 : 1;
@@ -2083,9 +2714,9 @@
     document.querySelectorAll('[data-direction]').forEach(button => {
         const directionKey = `arrow${button.dataset.direction}`;
         button.addEventListener('pointerdown', event => {
-            if (!gameRunning || !['video-drive', 'stars'].includes(activeGame)) return;
+            if (!gameRunning || !['race', 'video-drive', 'stars'].includes(activeGame)) return;
             event.preventDefault();
-            stepNewGame(button.dataset.direction);
+            if (activeGame !== 'race') stepNewGame(button.dataset.direction);
             gameKeys.add(directionKey);
             button.setPointerCapture(event.pointerId);
         });
@@ -2095,7 +2726,10 @@
         button.addEventListener('lostpointercapture', releaseDirection);
         button.addEventListener('click', event => {
             const direction = button.dataset.direction;
-            if (event.detail === 0 && gameRunning && ['video-drive', 'stars'].includes(activeGame)) {
+            if (activeGame === '2048' && gameRunning) gameState.move(direction);
+            if (activeGame === 'frog-jump' && gameRunning) gameState.hop(direction);
+            if (activeGame === 'car-parking' && gameRunning) gameState.move(direction);
+            if (event.detail === 0 && gameRunning && ['race', 'video-drive', 'stars'].includes(activeGame)) {
                 stepNewGame(direction);
             }
             const directions = {
@@ -2125,14 +2759,24 @@
     });
     document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
     document.getElementById('camera-view').addEventListener('click', switchCamera);
+    raceShellAction.addEventListener('click', throwRaceShell);
     document.getElementById('door').addEventListener('click', toggleDoor);
+    document.getElementById('wiper-toggle').addEventListener('click', toggleWipers);
+    document.getElementById('passenger-door').addEventListener('click', () => animateCybertruckPart('passenger'));
+    document.getElementById('rear-seat-toggle').addEventListener('click', () => animateCybertruckPart('seat'));
     soundButton.addEventListener('click', toggleSound);
 
-    views.forEach(view => view.image.addEventListener('error', () => {
+    Object.values(vehicleViews).flat().forEach(view => view.image.addEventListener('error', () => {
         statusOutput.textContent = 'Bild konnte nicht geladen werden';
         console.error(`Das Kamerabild konnte nicht geladen werden: ${view.src}`);
     }));
+    [cybertruckBackground, cybertruckWheel, cybertruckDoor, cybertruckPassengerDoor, cybertruckSeatUp].forEach(image => image.addEventListener('error', () => {
+        statusOutput.textContent = 'Cybertruck-Bild konnte nicht geladen werden';
+        console.error(`Das Cybertruck-Bild konnte nicht geladen werden: ${image.src}`);
+    }));
 
     resize();
+    updateWiperButton();
+    vehiclePicker.querySelector('[data-vehicle]').focus();
     requestAnimationFrame(frame);
 })();
